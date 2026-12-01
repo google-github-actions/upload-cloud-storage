@@ -249,4 +249,56 @@ test('#run', { concurrency: true }, async (suite) => {
     const call = uploadMock.mock.calls.at(0)?.arguments?.at(1) as UploadOptions;
     assert.deepStrictEqual(call?.destination, 'sub/path/testdata/test.css');
   });
+
+  await suite.test('processes a gcloudignore for an absolute path', async (t) => {
+    const uploadMock = t.mock.method(Bucket.prototype, 'upload', mockUpload);
+
+    setInputs({
+      path: path.join(githubWorkspace, 'testdata'),
+      destination: 'my-bucket/sub/path',
+      gzip: 'true',
+      resumable: 'true',
+      parent: 'true',
+      concurrency: '10',
+      process_gcloudignore: 'true',
+    });
+
+    // Add gcloudignore
+    await fs.writeFile(path.join(githubWorkspace, '.gcloudignore'), 'testdata/**/*.txt');
+
+    await run();
+
+    // Check call sites
+    const uploadedFiles = uploadMock.mock.calls.map((call) => call?.arguments?.at(0));
+    assert.deepStrictEqual(uploadedFiles, [
+      path.join(githubWorkspace, 'testdata', 'test.css'),
+      path.join(githubWorkspace, 'testdata', 'test.js'),
+      path.join(githubWorkspace, 'testdata', 'test.json'),
+      path.join(githubWorkspace, 'testdata', 'testfile'),
+    ]);
+  });
+
+  await suite.test('does not upload files outside of the workspace', async (t) => {
+    t.mock.method(core, 'error', () => {});
+    const uploadMock = t.mock.method(Bucket.prototype, 'upload', mockUpload);
+
+    const outsidePath = await fs.mkdtemp(path.join(os.tmpdir(), 'gha-outside-'));
+    await fs.writeFile(path.join(outsidePath, 'outside.txt'), 'hello');
+
+    setInputs({
+      path: outsidePath,
+      destination: 'my-bucket/sub/path',
+      process_gcloudignore: 'true',
+    });
+
+    // Add gcloudignore
+    await fs.writeFile(path.join(githubWorkspace, '.gcloudignore'), '**/*.txt');
+
+    await run();
+
+    // Check call sites
+    assert.deepStrictEqual(uploadMock.mock.calls.length, 0);
+
+    await forceRemove(outsidePath);
+  });
 });
