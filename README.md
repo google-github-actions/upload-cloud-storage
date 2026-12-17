@@ -15,7 +15,7 @@ support](https://cloud.google.com/support).**
 
 -   This action requires Google Cloud credentials that are authorized to upload
     blobs to the specified bucket. See the [Authorization](#authorization)
-    section below for more information.
+    section below for more information. 
 
 -   This action runs using Node 24. If you are using self-hosted GitHub Actions
     runners, you must use a [runner
