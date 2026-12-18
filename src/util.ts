@@ -102,14 +102,35 @@ export async function expandGlob(directoryPath: string, glob: string): Promise<s
     absolute: true,
     cwd: directoryPath,
     dot: true,
+    // Do not descend into directory symlinks; combined with the per-entry
+    // lstat filter below, this prevents files reached through a symlink
+    // planted under the glob root from being uploaded.
+    followSymbolicLinks: false,
   });
 
-  for (let i = 0; i < filesList.length; i++) {
-    const rel = path.posix.relative(directoryPosix, filesList[i]);
-    filesList[i] = rel;
+  if (filesList.length === 0) {
+    return [];
   }
 
-  return filesList.sort();
+  const realRoot = await fs.realpath(directoryPath);
+  const result: string[] = [];
+  for (let i = 0; i < filesList.length; i++) {
+    const stat = await fs.lstat(filesList[i]);
+    if (stat.isSymbolicLink()) {
+      continue;
+    }
+    // Also verify realpath confinement so globs with an explicit directory
+    // symlink prefix (e.g. "dir-link/*") cannot escape directoryPath.
+    const realFile = await fs.realpath(filesList[i]);
+    const relFromRealRoot = path.relative(realRoot, realFile);
+    if (relFromRealRoot.startsWith('..') || path.isAbsolute(relFromRealRoot)) {
+      continue;
+    }
+    const rel = path.posix.relative(directoryPosix, filesList[i]);
+    result.push(rel);
+  }
+
+  return result.sort();
 }
 
 /**

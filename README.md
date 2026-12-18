@@ -184,6 +184,14 @@ In this case, `myfolder/folder2/file2.txt` is the only matched file and will be 
 
 If `parent` is set to `false`, it wil be uploaded to `gs://bucket-name/folder2/file2.txt`.
 
+### Symbolic Links
+
+For security, this action does not follow or upload symbolic links (files or
+directories) under the configured `path`, and excludes any paths that resolve
+outside the upload root directory. Any symlink entries matched by the upload
+glob are skipped. If your workflow needs to upload symlinked files or
+directories, copy or resolve them into the upload directory beforehand.
+
 ## Inputs
 
 <!-- BEGIN_AUTOGEN_INPUTS -->

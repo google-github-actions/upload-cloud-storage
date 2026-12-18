@@ -268,6 +268,32 @@ test('#expandGlob', { concurrency: true }, async (suite) => {
     const result = await expandGlob(tmpdir, '.*');
     assert.deepStrictEqual(result, [toPosixPath('.a')]);
   });
+
+  await suite.test(
+    'skips file and directory symlinks',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gha-outside-'));
+      try {
+        await fs.writeFile(path.join(tmpdir, 'a'), 'test');
+
+        const secretFile = path.join(outsideDir, 'secret.txt');
+        await fs.writeFile(secretFile, 'secret');
+        await fs.symlink(secretFile, path.join(tmpdir, 'file-link.txt'));
+
+        const secretDir = path.join(outsideDir, 'secret-dir');
+        await fs.mkdir(secretDir, { recursive: true });
+        await fs.writeFile(path.join(secretDir, 'nested.txt'), 'nested');
+        await fs.symlink(secretDir, path.join(tmpdir, 'dir-link'));
+
+        assert.deepStrictEqual(await expandGlob(tmpdir, ''), [toPosixPath('a')]);
+        assert.deepStrictEqual(await expandGlob(tmpdir, 'file-link.txt'), []);
+        assert.deepStrictEqual(await expandGlob(tmpdir, 'dir-link/*'), []);
+      } finally {
+        await forceRemove(outsideDir);
+      }
+    },
+  );
 });
 
 test('#parseBucketNameAndPrefix', { concurrency: true }, async (suite) => {
