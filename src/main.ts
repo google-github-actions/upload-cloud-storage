@@ -22,6 +22,7 @@ import {
   parseBoolean,
   parseGcloudIgnore,
   pinnedToHeadWarning,
+  toPosixPath,
 } from '@google-github-actions/actions-utils';
 import ignore from 'ignore';
 
@@ -114,16 +115,25 @@ export async function run(): Promise<void> {
         }
 
         for (let i = 0; i < files.length; i++) {
-          const name = path.join(root, files[i]);
-          try {
-            if (ignores.ignores(name)) {
-              core.debug(`Ignoring ${name} because of ignore file`);
-              files.splice(i, 1);
-              i--;
-            }
-          } catch (err) {
-            const msg = errorMessage(err);
-            core.error(`Failed to process ignore for ${name}, skipping: ${msg}`);
+          // The ignore file is relative to the repository root, so the value
+          // we test has to be as well. Building it from "root" breaks when
+          // "path" is absolute, because "ignore" rejects absolute paths.
+          const rel = path.relative(githubWorkspace, path.resolve(absoluteRoot, files[i]));
+          if (path.isAbsolute(rel) || rel === '..' || rel.startsWith(`..${path.sep}`)) {
+            core.error(
+              `Ignoring ${files[i]} because it is outside of $GITHUB_WORKSPACE and ` +
+                `cannot be matched against ${gcloudIgnorePath}`,
+            );
+            files.splice(i, 1);
+            i--;
+            continue;
+          }
+
+          const name = toPosixPath(rel);
+          if (ignores.ignores(name)) {
+            core.debug(`Ignoring ${name} because of ignore file`);
+            files.splice(i, 1);
+            i--;
           }
         }
       } else {
