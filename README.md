@@ -35,6 +35,7 @@ support](https://cloud.google.com/support).**
 ```yaml
 jobs:
   job_id:
+    runs-on: ubuntu-latest
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -55,11 +56,10 @@ jobs:
         path: '/path/to/file'
         destination: 'bucket-name'
 
-    # Example of using the output
-    - id: 'uploaded-files'
-      uses: 'foo/bar@v1'
+    - name: Check that at least one file was uploaded
       env:
-        file: '${{ steps.upload-file.outputs.uploaded }}'
+        UPLOADED: '${{ steps.upload-file.outputs.uploaded }}'
+      run: test -n "$UPLOADED"
 ```
 
 The file will be uploaded to `gs://bucket-name/file`
@@ -69,6 +69,7 @@ The file will be uploaded to `gs://bucket-name/file`
 ```yaml
 jobs:
   job_id:
+    runs-on: ubuntu-latest
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -89,11 +90,10 @@ jobs:
         path: '/path/to/folder'
         destination: 'bucket-name'
 
-    # Example of using the output
-    - id: 'uploaded-files'
-      uses: 'foo/bar@v1'
+    - name: Check that at least one file was uploaded
       env:
-        files: '${{ steps.upload-folder.outputs.uploaded }}'
+        UPLOADED: '${{ steps.upload-folder.outputs.uploaded }}'
+      run: test -n "$UPLOADED"
 ```
 
 ## Destination Filenames
